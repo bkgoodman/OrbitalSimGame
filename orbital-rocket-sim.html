@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D Orbital Rocket Simulator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: #4fc3f7;
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .view-container {
+            flex: 1;
+            min-width: 400px;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 10px;
+        }
+
+        .view-title {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #81c784;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        canvas {
+            display: block;
+            margin: 0 auto;
+            background: #0d0d0d;
+            border: 1px solid #333;
+            border-radius: 4px;
+        }
+
+        .controls-panel {
+            width: 100%;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .control-group {
+            background: #2a2a2a;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #444;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #4fc3f7;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            margin-bottom: 5px;
+            cursor: pointer;
+        }
+
+        .control-group .value-display {
+            text-align: right;
+            font-size: 12px;
+            color: #81c784;
+        }
+
+        .instruments-panel {
+            width: 100%;
+            background: #1a1a1a;
+            border: 2px solid #333;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+
+        .instruments-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+        }
+
+        .instrument {
+            background: #2a2a2a;
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #444;
+            text-align: center;
+        }
+
+        .instrument-label {
+            font-size: 11px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+
+        .instrument-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #4fc3f7;
+        }
+
+        .instrument-unit {
+            font-size: 10px;
+            color: #666;
+        }
+
+        .status-indicator {
+            margin-top: 10px;
+            padding: 8px;
+            background: #2a2a2a;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 12px;
+            color: #ff9800;
+        }
+
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px 20px;
+            background: #4fc3f7;
+            color: #0a0a0a;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        button:hover {
+            background: #29b6f6;
+        }
+
+        button.reset {
+            background: #f44336;
+            color: white;
+        }
+
+        button.reset:hover {
+            background: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 2D Orbital Rocket Simulator</h1>
+    
+    <div class="container">
+        <div class="view-container">
+            <div class="view-title">ROCKET VIEW</div>
+            <canvas id="rocketCanvas" width="400" height="300"></canvas>
+        </div>
+        
+        <div class="view-container">
+            <div class="view-title">ORBITAL VIEW</div>
+            <canvas id="orbitCanvas" width="400" height="400"></canvas>
+        </div>
+    </div>
+
+    <div class="controls-panel">
+        <div class="controls-grid">
+            <div class="control-group">
+                <label>Engine Thrust</label>
+                <input type="range" id="thrustControl" min="0" max="100" value="0">
+                <div class="value-display"><span id="thrustValue">0</span>%</div>
+            </div>
+            
+            <div class="control-group">
+                <label>Rotation (90°=up, 0°=right)</label>
+                <input type="range" id="rotationControl" min="0" max="360" value="90">
+                <div class="value-display"><span id="rotationValue">90</span>°</div>
+            </div>
+            
+            <div class="control-group">
+                <label>Orbital View Zoom</label>
+                <input type="range" id="zoomControl" min="1" max="100" value="2">
+                <div class="value-display"><span id="zoomValue">2</span>x (higher = more zoomed out)</div>
+                <label style="display: flex; align-items: center; cursor: pointer; margin-top: 5px;">
+                    <input type="checkbox" id="centerOnRocketCheck" style="width: auto; margin-right: 8px;">
+                    Center on Rocket
+                </label>
+            </div>
+            
+            <div class="control-group">
+                <label>Time Scale (1x = real-time)</label>
+                <input type="range" id="timeScaleControl" min="1" max="40" value="1">
+                <div class="value-display"><span id="timeScaleValue">1</span>x</div>
+            </div>
+        </div>
+        
+        <div class="buttons">
+            <button onclick="resetSimulation()">Reset Simulation</button>
+            <button onclick="togglePause()">Pause/Resume</button>
+        </div>
+    </div>
+
+    <div class="instruments-panel">
+        <div class="instruments-grid">
+            <div class="instrument">
+                <div class="instrument-label">VELOCITY</div>
+                <div class="instrument-value" id="velocityDisplay">0</div>
+                <div class="instrument-unit">m/s</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">ALTITUDE</div>
+                <div class="instrument-value" id="altitudeDisplay">0</div>
+                <div class="instrument-unit">km</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">APOGEE</div>
+                <div class="instrument-value" id="apogeeDisplay">0</div>
+                <div class="instrument-unit">km</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">PERIGEE</div>
+                <div class="instrument-value" id="perigeeDisplay">0</div>
+                <div class="instrument-unit">km</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">MISSION TIME</div>
+                <div class="instrument-value" id="timeDisplay">0:00</div>
+                <div class="instrument-unit">min:sec</div>
+            </div>
+            <div class="instrument">
+                <div class="instrument-label">ECCENTRICITY</div>
+                <div class="instrument-value" id="eccentricityDisplay">0</div>
+                <div class="instrument-unit"></div>
+            </div>
+        </div>
+        <div class="status-indicator" id="statusDisplay">Status: Ready for launch</div>
+    </div>
+
+    <script>
+        // Physics constants
+        const G = 6.674e-11; // Gravitational constant
+        const EARTH_MASS = 5.972e24; // Earth mass in kg
+        const EARTH_RADIUS = 6371; // Earth radius in km
+        const SCALE_FACTOR = 0.001; // Scale for visualization
+
+        // Rocket state
+        const initialFuel = 10; // Initial fuel amount
+        let rocket = {
+            x: 0, // Position x (relative to Earth center, km)
+            y: EARTH_RADIUS, // Position y (km) - starting on surface
+            vx: 0, // Velocity x (km/s)
+            vy: 0, // Velocity y (km/s)
+            rotation: 90, // Rotation angle in degrees (90 = up/away from Earth)
+            thrust: 0, // Thrust percentage (0-100)
+            mass: 500000, // Rocket mass in kg (much heavier for realistic physics)
+            fuel: initialFuel, // Fuel amount
+            maxThrust: 7500000 // Max thrust in Newtons (realistic for very heavy rocket)
+        };
+
+        // Simulation state
+        let isPaused = false;
+        let timeScale = 1; // Time multiplier for simulation speed
+        let dt = 0.1; // Time step in seconds
+        let orbitZoom = 0.002; // Zoom level for orbital view (zoomed out much more)
+        let centerOnRocket = false; // Whether to center orbital view on rocket or planet
+        let missionTime = 0; // Mission time in seconds
+
+        // Canvas contexts
+        const rocketCanvas = document.getElementById('rocketCanvas');
+        const rocketCtx = rocketCanvas.getContext('2d');
+        const orbitCanvas = document.getElementById('orbitCanvas');
+        const orbitCtx = orbitCanvas.getContext('2d');
+
+        // Control elements
+        const thrustControl = document.getElementById('thrustControl');
+        const rotationControl = document.getElementById('rotationControl');
+        const zoomControl = document.getElementById('zoomControl');
+        const timeScaleControl = document.getElementById('timeScaleControl');
+        const thrustValue = document.getElementById('thrustValue');
+        const rotationValue = document.getElementById('rotationValue');
+        const zoomValue = document.getElementById('zoomValue');
+        const timeScaleValue = document.getElementById('timeScaleValue');
+
+        // Update control displays
+        thrustControl.addEventListener('input', (e) => {
+            rocket.thrust = parseInt(e.target.value);
+            thrustValue.textContent = rocket.thrust;
+        });
+
+        rotationControl.addEventListener('input', (e) => {
+            rocket.rotation = parseInt(e.target.value);
+            rotationValue.textContent = rocket.rotation;
+        });
+
+        zoomControl.addEventListener('input', (e) => {
+            orbitZoom = parseInt(e.target.value) / 1000;
+            zoomValue.textContent = e.target.value;
+        });
+
+        timeScaleControl.addEventListener('input', (e) => {
+            timeScale = parseInt(e.target.value);
+            timeScaleValue.textContent = timeScale;
+        });
+
+        document.getElementById('centerOnRocketCheck').addEventListener('change', (e) => {
+            centerOnRocket = e.target.checked;
+        });
+
+        // Calculate orbital parameters
+        function calculateOrbitalParameters() {
+            const r = Math.sqrt(rocket.x * rocket.x + rocket.y * rocket.y); // Distance from Earth center (km)
+            const v = Math.sqrt(rocket.vx * rocket.vx + rocket.vy * rocket.vy); // Velocity (km/s)
+            
+            // Convert to SI units for calculations
+            const r_si = r * 1000; // meters
+            const v_si = v * 1000; // m/s
+            const mu = G * EARTH_MASS; // Standard gravitational parameter
+
+            // Specific orbital energy
+            const energy = (v_si * v_si / 2) - (mu / r_si);
+            
+            // Semi-major axis
+            let a = -mu / (2 * energy);
+            if (energy >= 0) a = Infinity; // Hyperbolic or parabolic trajectory
+
+            // Apogee and perigee
+            let apogee = 0, perigee = 0;
+            
+            if (a !== Infinity && a > 0) {
+                // Angular momentum (cross product in 2D: h = x*vy - y*vx)
+                const h = (rocket.x * 1000) * (rocket.vy * 1000) - (rocket.y * 1000) * (rocket.vx * 1000);
+                // Eccentricity
+                const e = Math.sqrt(1 + (2 * energy * h * h) / (mu * mu));
+                
+                apogee = (a * (1 + e)) / 1000 - EARTH_RADIUS; // km above surface
+                perigee = (a * (1 - e)) / 1000 - EARTH_RADIUS; // km above surface
+                
+                // Only clamp apogee if negative
+                if (apogee < 0) apogee = 0;
+                // Don't clamp perigee - negative values indicate crash trajectory
+            } else {
+                apogee = Infinity;
+                perigee = r - EARTH_RADIUS;
+            }
+
+            return {
+                altitude: r - EARTH_RADIUS,
+                velocity: v,
+                apogee: apogee,
+                perigee: perigee,
+                eccentricity: a !== Infinity && a > 0 ? Math.sqrt(1 + (2 * energy * ((rocket.x * 1000) * (rocket.vy * 1000) - (rocket.y * 1000) * (rocket.vx * 1000))**2) / (mu * mu)) : 0
+            };
+        }
+
+        // Update physics
+        function updatePhysics() {
+            if (isPaused) return;
+            
+            // Update mission time
+            missionTime += dt * timeScale;
+
+            const r = Math.sqrt(rocket.x * rocket.x + rocket.y * rocket.y);
+            const r_si = r * 1000; // Convert to meters
+
+            // Gravitational acceleration (towards Earth center)
+            const g_mag = G * EARTH_MASS / (r_si * r_si);
+            const g_x = -g_mag * (rocket.x / r);
+            const g_y = -g_mag * (rocket.y / r);
+
+            // Thrust acceleration - rotation is absolute relative to radial direction
+            const thrustForce = (rocket.thrust / 100) * rocket.maxThrust;
+            const thrustAccel = thrustForce / rocket.mass;
+            
+            // Calculate angle from Earth center to rocket (radial direction)
+            const angleToRocket = Math.atan2(rocket.y, rocket.x);
+            // Apply rotation relative to radial (90° = away from Earth, 0° = tangent)
+            const thrustAngle = angleToRocket + ((rocket.rotation - 90) * Math.PI / 180);
+            // Invert X component to match user's expectation (right turn = clockwise orbit)
+            const thrust_x = -thrustAccel * Math.cos(thrustAngle);
+            const thrust_y = thrustAccel * Math.sin(thrustAngle);
+
+            // Update velocity (convert accelerations from m/s² to km/s²)
+            rocket.vx += ((g_x + thrust_x) / 1000) * dt * timeScale;
+            rocket.vy += ((g_y + thrust_y) / 1000) * dt * timeScale;
+
+            // Update position
+            rocket.x += rocket.vx * dt * timeScale;
+            rocket.y += rocket.vy * dt * timeScale;
+
+            // Ground collision
+            const newR = Math.sqrt(rocket.x * rocket.x + rocket.y * rocket.y);
+            if (newR < EARTH_RADIUS) {
+                // Stop on ground
+                rocket.x = rocket.x / newR * EARTH_RADIUS;
+                rocket.y = rocket.y / newR * EARTH_RADIUS;
+                rocket.vx = 0;
+                rocket.vy = 0;
+            }
+
+            // Consume fuel
+            if (rocket.thrust > 0 && rocket.fuel > 0) {
+                rocket.fuel -= (rocket.thrust / 100) * 0.005 * dt * timeScale;
+                if (rocket.fuel < 0) rocket.fuel = 0;
+                if (rocket.fuel <= 0) rocket.thrust = 0;
+            }
+        }
+
+        // Draw rocket view
+        function drawRocketView() {
+            const ctx = rocketCtx;
+            const width = rocketCanvas.width;
+            const height = rocketCanvas.height;
+
+            ctx.fillStyle = '#0d0d0d';
+            ctx.fillRect(0, 0, width, height);
+
+            const r = Math.sqrt(rocket.x * rocket.x + rocket.y * rocket.y);
+            const altitude = r - EARTH_RADIUS;
+
+            // Draw ground if close to surface
+            if (altitude < 0.5) {
+                ctx.fillStyle = '#4a3728';
+                ctx.fillRect(0, height - 30, width, 30);
+                
+                // Draw ground texture
+                ctx.strokeStyle = '#3d2d1f';
+                ctx.lineWidth = 2;
+                for (let i = 0; i < width; i += 20) {
+                    ctx.beginPath();
+                    ctx.moveTo(i, height - 30);
+                    ctx.lineTo(i + 10, height - 25);
+                    ctx.stroke();
+                }
+            }
+
+
+            // Draw rocket
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const rocketLength = 40;
+            const rocketWidth = 15;
+
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            
+            // Calculate thrust direction for visualization (same as physics)
+            const angleToRocket = Math.atan2(rocket.y, rocket.x);
+            const thrustAngle = angleToRocket + ((rocket.rotation - 90) * Math.PI / 180);
+            
+            // Rotate rocket to point in thrust direction
+            ctx.rotate(thrustAngle);
+
+            // Rocket body (pointy nose at negative X, wide tail at positive X)
+            ctx.fillStyle = '#e0e0e0';
+            ctx.beginPath();
+            ctx.moveTo(-rocketLength / 2, 0);  // nose (pointy)
+            ctx.lineTo(rocketLength / 2, -rocketWidth / 2);  // tail top
+            ctx.lineTo(rocketLength / 2, rocketWidth / 2);  // tail bottom
+            ctx.closePath();
+            ctx.fill();
+
+            // Rocket nose cone (red tip)
+            ctx.fillStyle = '#f44336';
+            ctx.beginPath();
+            ctx.moveTo(-rocketLength / 2, 0);
+            ctx.lineTo(-rocketLength / 2 + 10, -rocketWidth / 3);
+            ctx.lineTo(-rocketLength / 2 + 10, rocketWidth / 3);
+            ctx.closePath();
+            ctx.fill();
+
+            // Engine flame (from tail, extending in positive X direction)
+            if (rocket.thrust > 0 && rocket.fuel > 0) {
+                const flameLength = (rocket.thrust / 100) * 30 + Math.random() * 10;
+                ctx.fillStyle = '#ff9800';
+                ctx.beginPath();
+                ctx.moveTo(rocketLength / 2, -rocketWidth / 3);
+                ctx.lineTo(rocketLength / 2 + flameLength, 0);
+                ctx.lineTo(rocketLength / 2, rocketWidth / 3);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#ffeb3b';
+                ctx.beginPath();
+                ctx.moveTo(rocketLength / 2, -rocketWidth / 4);
+                ctx.lineTo(rocketLength / 2 + flameLength * 0.6, 0);
+                ctx.lineTo(rocketLength / 2, rocketWidth / 4);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.restore();
+
+            // Draw orientation indicator
+            ctx.strokeStyle = '#4fc3f7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, 60, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Draw thrust indicator
+            ctx.fillStyle = '#4fc3f7';
+            ctx.font = '12px Arial';
+            ctx.fillText(`Thrust: ${rocket.thrust}%`, 10, 20);
+            const fuelPercent = (rocket.fuel / initialFuel) * 100;
+            ctx.fillText(`Fuel: ${fuelPercent.toFixed(1)}%`, 10, 35);
+            
+            // Draw radial up indicator (away from Earth center) - shows local "up"
+            const upX = centerX + (rocket.x / r) * 50;
+            const upY = centerY - (rocket.y / r) * 50;
+            ctx.strokeStyle = '#4caf50';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.lineTo(upX, upY);
+            ctx.stroke();
+            ctx.fillStyle = '#4caf50';
+            ctx.fillText('UP', upX - 10, upY - 10);
+        }
+
+        // Draw orbital view
+        function drawOrbitView() {
+            const ctx = orbitCtx;
+            const width = orbitCanvas.width;
+            const height = orbitCanvas.height;
+
+            ctx.fillStyle = '#0d0d0d';
+            ctx.fillRect(0, 0, width, height);
+
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const scale = orbitZoom; // Scale for orbital view
+
+            let earthX, earthY;
+            if (centerOnRocket) {
+                // Center on rocket - Earth moves relative to rocket
+                earthX = centerX - rocket.x * scale;
+                earthY = centerY + rocket.y * scale;
+            } else {
+                // Center on planet - Earth stays in center
+                earthX = centerX;
+                earthY = centerY;
+            }
+
+            // Draw Earth
+            const earthRadius = EARTH_RADIUS * scale;
+            ctx.fillStyle = '#2196f3';
+            ctx.beginPath();
+            ctx.arc(earthX, earthY, earthRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Earth atmosphere
+            ctx.fillStyle = 'rgba(33, 150, 243, 0.3)';
+            ctx.beginPath();
+            ctx.arc(earthX, earthY, earthRadius + 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw orbit trajectory prediction
+            ctx.strokeStyle = 'rgba(255, 152, 0, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            
+            let predX = rocket.x;
+            let predY = rocket.y;
+            let predVx = rocket.vx;
+            let predVy = rocket.vy;
+            
+            let predOffsetX, predOffsetY;
+            if (centerOnRocket) {
+                predOffsetX = (predX - rocket.x) * scale;
+                predOffsetY = (rocket.y - predY) * scale;
+            } else {
+                predOffsetX = predX * scale;
+                predOffsetY = -predY * scale;
+            }
+            
+            ctx.beginPath();
+            ctx.moveTo(centerX + predOffsetX, centerY + predOffsetY);
+            
+            // Predict trajectory (coasting - no thrust, shows what happens if you cut engines)
+            const predDt = 0.2; // Smaller time step for better accuracy
+            
+            for (let i = 0; i < 50000; i++) {
+                const predR = Math.sqrt(predX * predX + predY * predY);
+                const predR_si = predR * 1000;
+                const g_mag = G * EARTH_MASS / (predR_si * predR_si);
+                const g_x = -g_mag * (predX / predR);
+                const g_y = -g_mag * (predY / predR);
+                
+                // No thrust in prediction - show coasting trajectory
+                // Convert accelerations from m/s² to km/s²
+                predVx += (g_x / 1000) * predDt;
+                predVy += (g_y / 1000) * predDt;
+                predX += predVx * predDt;
+                predY += predVy * predDt;
+                
+                if (centerOnRocket) {
+                    predOffsetX = (predX - rocket.x) * scale;
+                    predOffsetY = (rocket.y - predY) * scale;
+                } else {
+                    predOffsetX = predX * scale;
+                    predOffsetY = -predY * scale;
+                }
+                ctx.lineTo(centerX + predOffsetX, centerY + predOffsetY);
+                
+                // Check if crashed into Earth
+                if (predR < EARTH_RADIUS) break;
+                
+                // Stop if trajectory goes too far (escape trajectory)
+                if (predR > EARTH_RADIUS * 50) break;
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Draw rocket position
+            let rocketX, rocketY;
+            if (centerOnRocket) {
+                rocketX = centerX;
+                rocketY = centerY;
+            } else {
+                rocketX = centerX + rocket.x * scale;
+                rocketY = centerY - rocket.y * scale;
+            }
+
+            ctx.fillStyle = '#f44336';
+            ctx.beginPath();
+            ctx.arc(rocketX, rocketY, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw velocity vector
+            const velScale = 20;
+            ctx.strokeStyle = '#4fc3f7';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(rocketX, rocketY);
+            ctx.lineTo(rocketX + rocket.vx * velScale, rocketY - rocket.vy * velScale);
+            ctx.stroke();
+            
+            // Draw thrust direction indicator (shows actual thrust direction, same as physics)
+            const angleToRocket = Math.atan2(rocket.y, rocket.x);
+            const thrustAngle = angleToRocket + ((rocket.rotation - 90) * Math.PI / 180);
+            const thrustScale = 15;
+            ctx.strokeStyle = '#ff9800';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(rocketX, rocketY);
+            // Invert X and Y components to match physics
+            ctx.lineTo(rocketX - Math.cos(thrustAngle) * thrustScale, rocketY - Math.sin(thrustAngle) * thrustScale);
+            ctx.stroke();
+
+            // Draw scale
+            ctx.fillStyle = '#888';
+            ctx.font = '10px Arial';
+            const scaleKm = Math.round(100 / orbitZoom);
+            ctx.fillText(`Scale: 100px = ${scaleKm}km`, 10, height - 10);
+        }
+
+        // Update instrument displays
+        function updateInstruments() {
+            const params = calculateOrbitalParameters();
+            
+            document.getElementById('velocityDisplay').textContent = params.velocity.toFixed(2);
+            
+            // Format altitude with appropriate precision
+            let altDisplay;
+            if (params.altitude >= 1000) {
+                altDisplay = params.altitude.toFixed(0);
+            } else if (params.altitude >= 100) {
+                altDisplay = params.altitude.toFixed(1);
+            } else {
+                altDisplay = params.altitude.toFixed(2);
+            }
+            document.getElementById('altitudeDisplay').textContent = altDisplay;
+            
+            if (params.apogee === Infinity) {
+                document.getElementById('apogeeDisplay').textContent = '∞';
+            } else {
+                document.getElementById('apogeeDisplay').textContent = params.apogee.toFixed(1);
+            }
+            
+            // Format perigee - negative values indicate crash
+            const perigeeEl = document.getElementById('perigeeDisplay');
+            if (params.perigee < 0) {
+                perigeeEl.textContent = params.perigee.toFixed(1);
+                perigeeEl.style.color = '#f44336'; // Red for crash
+            } else {
+                perigeeEl.textContent = params.perigee.toFixed(1);
+                perigeeEl.style.color = '#4fc3f7'; // Normal color
+            }
+            
+            // Display eccentricity
+            document.getElementById('eccentricityDisplay').textContent = params.eccentricity.toFixed(3);
+            
+            // Format mission time
+            const minutes = Math.floor(missionTime / 60);
+            const seconds = Math.floor(missionTime % 60);
+            document.getElementById('timeDisplay').textContent = `${minutes}:${seconds.toString().padStart(2, '0)')}`;
+
+            // Update status
+            const statusEl = document.getElementById('statusDisplay');
+            if (params.altitude < 1) {
+                statusEl.textContent = 'Status: On ground';
+                statusEl.style.color = '#ff9800';
+            } else if (params.altitude > 150 && params.perigee > 150 && params.apogee < 10000) {
+                statusEl.textContent = 'Status: Stable orbit achieved!';
+                statusEl.style.color = '#4caf50';
+            } else if (params.altitude > 150) {
+                statusEl.textContent = 'Status: In space - adjust orbit';
+                statusEl.style.color = '#2196f3';
+            } else if (params.altitude > 100) {
+                statusEl.textContent = 'Status: Reaching space';
+                statusEl.style.color = '#2196f3';
+            } else {
+                statusEl.textContent = 'Status: Ascending';
+                statusEl.style.color = '#ff9800';
+            }
+        }
+
+        // Reset simulation
+        function resetSimulation() {
+            rocket = {
+                x: 0,
+                y: EARTH_RADIUS,
+                vx: 0,
+                vy: 0,
+                rotation: 90,
+                thrust: 0,
+                mass: 500000,
+                fuel: initialFuel,
+                maxThrust: 7500000
+            };
+            
+            thrustControl.value = 0;
+            rotationControl.value = 90;
+            zoomControl.value = 2;
+            timeScaleControl.value = 1;
+            thrustValue.textContent = '0';
+            rotationValue.textContent = '90';
+            zoomValue.textContent = '2';
+            timeScaleValue.textContent = '1';
+            orbitZoom = 0.002;
+            timeScale = 1;
+            rocket.rotation = 90;
+            missionTime = 0;
+        }
+
+        // Toggle pause
+        function togglePause() {
+            isPaused = !isPaused;
+        }
+
+        // Main game loop
+        function gameLoop() {
+            updatePhysics();
+            drawRocketView();
+            drawOrbitView();
+            updateInstruments();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start the simulation
+        gameLoop();
+    </script>
+</body>
+</html>
